@@ -113,12 +113,33 @@ public class SymptomEditorFragment extends PageFragment  {
         s.severity=levelPos;
         s.occurredAt=when;
         s.note=value(note);
-        if(SymptomLogic.dailyConflict(vm.symptoms.getValue(),s)!=null) {
-            new AlertDialog.Builder(requireContext()).setTitle("Triệu chứng đã được ghi nhận")
-                .setMessage("Mỗi triệu chứng chỉ ghi một mức độ trong một ngày. Hãy quay lại danh sách và sửa bản ghi ngày "+Formats.day(when)+" nếu muốn thay đổi mức độ.")
-                .setPositiveButton("Đã hiểu",null).show();
+        Symptom conflict=SymptomLogic.dailyConflict(vm.symptoms.getValue(),s);
+        if(conflict!=null) {
+            if(SymptomLogic.sameInput(conflict,s)) {
+                vm.message.setValue("Thông tin này đã được ghi nhận");
+                return;
+            }
+            if(id!=0) {
+                new AlertDialog.Builder(requireContext()).setTitle("Ngày này đã có bản ghi")
+                    .setMessage("Đã có bản ghi "+conflict.name+" ngày "+Formats.day(when)+". Hãy sửa bản ghi đó hoặc chọn ngày/triệu chứng khác.")
+                    .setPositiveButton("Đã hiểu",null).show();
+                return;
+            }
+            new AlertDialog.Builder(requireContext()).setTitle("Cập nhật bản ghi trong ngày?")
+                .setMessage("Bạn đã ghi nhận "+conflict.name+" ngày "+Formats.day(when)+" ở mức "+
+                    SymptomLogic.severityLabel(conflict.severity)+". Cập nhật thành mức "+SymptomLogic.severityLabel(s.severity)+
+                    "?\n\nThời gian và ghi chú cũng được thay bằng thông tin vừa nhập.")
+                .setNegativeButton("Hủy",null)
+                .setPositiveButton("Cập nhật",(d,w)->confirmSave(SymptomLogic.dailyUpdate(conflict,s))).show();
             return;
         }
+        if(id!=0&&SymptomLogic.sameInput(original,s)) {
+            vm.message.setValue("Thông tin này đã được ghi nhận");
+            return;
+        }
+        confirmSave(s);
+    }
+    private void confirmSave(Symptom s) {
         int streak=SymptomLogic.streakDays(vm.symptoms.getValue(),s);
         if(SymptomLogic.needsMedicalAdvice(s.severity,streak)) {
             new AlertDialog.Builder(requireContext()).setTitle("Khuyến nghị đi khám").setMessage(SymptomLogic.warningText(s,streak)).setNegativeButton("Quay lại sửa",null).setPositiveButton("Đã hiểu, lưu",(d,w)->commit(s)).show();

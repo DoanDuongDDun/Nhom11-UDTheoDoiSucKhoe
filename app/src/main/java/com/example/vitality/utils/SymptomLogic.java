@@ -43,6 +43,26 @@ public final class SymptomLogic  {
         }
         return null;
     }
+    /** So sánh đúng độ chính xác phút của ô nhập thời gian. */
+    public static boolean sameInput(Symptom existing,Symptom input) {
+        return normalize(existing.name).equals(normalize(input.name))&&
+            existing.severity==input.severity&&existing.occurredAt/60000==input.occurredAt/60000&&
+            Objects.equals(existing.note==null?"":existing.note.trim(),input.note==null?"":input.note.trim());
+    }
+    /** Tạo bản cập nhật sau khi người dùng đồng ý, giữ danh tính và ngày tạo bản cũ. */
+    public static Symptom dailyUpdate(Symptom existing,Symptom input) {
+        if(!normalize(existing.name).equals(normalize(input.name))||
+            Formats.dayStart(existing.occurredAt)!=Formats.dayStart(input.occurredAt))
+            throw new IllegalArgumentException("Không cùng triệu chứng và ngày");
+        Symptom update=new Symptom();
+        update.id=existing.id;
+        update.createdAt=existing.createdAt;
+        update.name=existing.name;
+        update.severity=input.severity;
+        update.occurredAt=input.occurredAt;
+        update.note=input.note;
+        return update;
+    }
     /** Một mức độ/ngày/triệu chứng; dữ liệu cũ bị trùng lấy bản có thời điểm mới nhất. */
     public static Map<String,TreeMap<Long,Double>> dailySeverities(List<Symptom> rows,int days,long now) {
         if(days<1)throw new IllegalArgumentException("days must be positive");

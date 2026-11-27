@@ -54,6 +54,41 @@ public class SymptomLogicTest  {
         edit.id=5;
         assertNull(SymptomLogic.dailyConflict(list,edit));
     }
+    @Test public void identicalInputIgnoresCaseDiacriticsAndHiddenSeconds() {
+        long minute=Formats.dayStart(System.currentTimeMillis())+3600000L;
+        Symptom old=symptom("Đau đầu",1,minute+24000);
+        old.note="Ghi chú";
+        Symptom input=symptom(" DAU dau ",1,minute);
+        input.note=" Ghi chú ";
+        assertTrue(SymptomLogic.sameInput(old,input));
+        input.severity=2;
+        assertFalse(SymptomLogic.sameInput(old,input));
+        input.severity=1;input.occurredAt=minute+60000;
+        assertFalse(SymptomLogic.sameInput(old,input));
+        input.occurredAt=minute;input.note="Nội dung khác";
+        assertFalse(SymptomLogic.sameInput(old,input));
+    }
+    @Test public void confirmedDailyUpdatePreservesIdentityAndReplacesEnteredFields() {
+        long today=Formats.dayStart(System.currentTimeMillis());
+        Symptom old=symptom("Đau đầu",1,today+3600000);
+        old.id=9;old.createdAt=today-1000;old.note="Cũ";
+        Symptom input=symptom("dau dau",2,today+7200000);
+        input.note="Mới";
+        Symptom update=SymptomLogic.dailyUpdate(old,input);
+        assertEquals(9,update.id);
+        assertEquals(old.createdAt,update.createdAt);
+        assertEquals("Đau đầu",update.name);
+        assertEquals(2,update.severity);
+        assertEquals(input.occurredAt,update.occurredAt);
+        assertEquals("Mới",update.note);
+        assertEquals(1,old.severity);
+        assertEquals("Cũ",old.note);
+        assertNull(SymptomLogic.dailyConflict(Collections.singletonList(old),update));
+    }
+    @Test(expected=IllegalArgumentException.class) public void dailyUpdateCannotReplaceAnotherDay() {
+        long today=Formats.dayStart(System.currentTimeMillis());
+        SymptomLogic.dailyUpdate(symptom("Ho",1,today),symptom("Ho",2,Formats.addDays(today,1)));
+    }
     @Test public void normalizeRemovesVietnameseDiacritics() {
         assertEquals("dau dau",SymptomLogic.normalize("Đau đầu"));
         assertEquals("buon non",SymptomLogic.normalize("  Buồn   NÔN "));
